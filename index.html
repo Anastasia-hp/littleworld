@@ -430,8 +430,8 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
  function showInvite(inv){
   show('setup');$('createPanel').style.display='none';$('createdPanel').style.display='none';$('joinPanel').style.display='block';
   $('joinPanel').innerHTML='<h2 style="text-align:center">♡ You are invited ♡</h2><p class="small" id="invText" style="text-align:center"></p><label>Who are you?</label><select id="joinWho"></select><button class="btn" id="acceptInvite" style="width:100%">Join our world 💗</button><p class="small" style="text-align:center">Your profile is locked on this device once you join.</p>';
-  $('invText').textContent="Join "+inv.p[0]+"'s little world.";
-  inv.p.forEach((n,k)=>{if(k===0&&inv.p.length>1)return;const o=document.createElement('option');o.value=k;o.textContent=n;$('joinWho').append(o)});
+  $('invText').textContent="Pick who you are to enter this little world.";
+  inv.p.forEach((n,k)=>{const o=document.createElement('option');o.value=k;o.textContent=n;$('joinWho').append(o)});
   $('acceptInvite').onclick=()=>{applySetup(inv,parseInt($('joinWho').value,10));enter()}
  }
  initGarden();
