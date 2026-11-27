@@ -186,6 +186,7 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
 <label>Your love note</label><textarea id="note" maxlength="500"></textarea>
 <p class="small">Your settings are saved on this device.</p>
 <div class="accountBox"><div class="small">Invite someone anytime 💌</div><input id="invLink" readonly placeholder="Invite link"><button class="btn secondary" id="copyInv" style="width:100%;margin:6px 0 0">Copy invite link</button><input id="invCode" readonly placeholder="Invite code" style="margin-top:10px"><button class="btn secondary" id="copyCode" style="width:100%;margin:6px 0 0">Copy invite code</button><p class="small" style="margin:8px 0 0">If the link does not open the invitation, send the code. They can paste it under “Join a little world”.</p></div>
+<button class="btn secondary" id="switchMe" style="width:100%;margin:6px 0">🔄 Change who I am</button>
 <button class="btn secondary" id="goRooms" style="width:100%;margin:6px 0">🏠 My worlds</button>
 <div class="actions"><button class="btn" id="save">Save 💗</button><button class="btn secondary" id="close">Close</button></div>
 </div></div>
@@ -496,18 +497,19 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
    const b=document.createElement('button');b.className='btn';b.style.cssText='flex:1;margin:0;text-align:left';b.textContent='💞 '+nm(r.p)+' · as '+(r.p[r.me]||'?');b.onclick=()=>{S.open();openRoom(r)};
    const x=document.createElement('button');x.className='btn secondary';x.style.cssText='margin:0;width:44px';x.textContent='✕';x.title='Remove from my worlds';
    x.onclick=async()=>{if(!confirm('Remove this world from your account? (Messages stay in the world.)'))return;try{await ur('DELETE','rooms/'+id);delete rooms[id];if(localStorage.getItem('loveLastRoom')===id)localStorage.removeItem('loveLastRoom');showRooms()}catch(e){}};
-   row.append(b,x);l.append(row)});
+   const sw=document.createElement('button');sw.className='btn secondary';sw.style.cssText='margin:0;width:44px';sw.textContent='🔄';sw.title='Change who I am';sw.onclick=()=>{S.tap();showInvite(r)};row.append(b,sw,x);l.append(row)});
   show('rooms');
  }
  function showInvite(inv){
   showSetup('join');pendingInv=inv;
-  $('joinPanel').innerHTML='<h2 style="text-align:center">♡ You are invited ♡</h2><p class="small" id="invText" style="text-align:center"></p><label>Who are you?</label><select id="joinWho"></select><button class="btn" id="acceptInvite" style="width:100%">Join this world 💗</button><p class="small" style="text-align:center">This world will be saved to your account.</p>';
-  $('invText').textContent="Pick who you are to enter this little world.";
-  inv.p.forEach((n,k)=>{const o=document.createElement('option');o.value=k;o.textContent=n;$('joinWho').append(o)});
+  $('joinPanel').innerHTML='<h2 style="text-align:center">♡ You are invited ♡</h2><p class="small" id="invText" style="text-align:center"></p><label>Who are you?</label><select id="joinWho"></select><button class="btn" id="acceptInvite" style="width:100%">Join this world 💗</button><button class="btn secondary" id="cancelInvite" style="width:100%">← Back</button><p class="small" style="text-align:center">This world will be saved to your account.</p>';
+  const known=!!rooms[inv.id];$('invText').textContent=known?"Pick who you are in this world. You can change it anytime.":"Pick who you are to enter this little world.";if(known)$('acceptInvite').textContent='Save 💗';
+  inv.p.forEach((n,k)=>{const o=document.createElement('option');o.value=k;o.textContent=n;$('joinWho').append(o)});if(known&&rooms[inv.id].me!=null)$('joinWho').value=rooms[inv.id].me;
  }
  $('joinPanel').addEventListener('click',async e=>{
   if(e.target.id==='joinByCode'){const o=parseCode($('joinCode').value);if(!o){$('joinCode').value='';$('joinCode').placeholder='That code looks incomplete 🥲';return}S.tap();if(rooms[o.id])openRoom(rooms[o.id]);else showInvite(o)}
-  if(e.target.id==='acceptInvite'&&pendingInv){const inv=pendingInv,rec={id:inv.id,p:inv.p,d:inv.d||'',m:inv.m||'',r:inv.r||'love',me:parseInt($('joinWho').value,10)||0,t:Date.now()};
+  if(e.target.id==='cancelInvite'){S.tap();if(Object.keys(rooms).length)showRooms();else showSetup('both');return}
+  if(e.target.id==='acceptInvite'&&pendingInv){const inv=pendingInv,rec={...(rooms[inv.id]||{}),id:inv.id,p:inv.p,d:inv.d||'',m:inv.m||'',r:inv.r||'love',me:parseInt($('joinWho').value,10)||0,t:Date.now()};
    try{await saveRec(rec)}catch(err){alert('Could not save to your account. Please try again.');return}
    rooms[rec.id]=rec;history.replaceState(null,'',location.pathname+location.search);openRoom(rec)}
  });
@@ -522,6 +524,7 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
  $('resumeWorld').onclick=()=>{S.tap();showRooms()};
  $('newRoom').onclick=()=>{S.tap();showSetup('create')};
  $('joinRoom').onclick=()=>{S.tap();showSetup('join')};
+ $('switchMe').onclick=()=>{const r=rooms[gId()];$('modal').classList.remove('open');if(r)showInvite(r);else showRooms()};
  $('goRooms').onclick=()=>{$('modal').classList.remove('open');showRooms()};
  $('signOutBtn').onclick=()=>{S.tap();localStorage.removeItem('loveLastRoom');FB.signOut()};
 
