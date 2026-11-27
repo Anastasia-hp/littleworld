@@ -366,7 +366,7 @@ function deliver(){
 $("open").onclick=$("open2").onclick=()=>{audio();S.open();deliver()};
 $("continue").onclick=()=>{show("home");renderAnniversary();S.sparkle()};
 $("again").onclick=()=>{S.tap();deliver()};
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".panel").forEach(p=>p.style.display=p.id===b.dataset.tab?"block":"none");S.tap()});
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("#home .panel").forEach(p=>p.style.display=p.id===b.dataset.tab?"block":"none");S.tap()});
 function renderAnniversary(){
  $("title").textContent=`${namesText()}'s ${REL().corner}`;$("togetherText").textContent=REL().together;
  if(!cfg.start){$("days").textContent="♡";$("months").textContent="Add your anniversary in settings";$("ringtext").innerHTML="Our<br>story ♡";$("next").textContent="Your love story starts here."; $("milestones").innerHTML="";return}
