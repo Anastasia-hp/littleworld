@@ -500,7 +500,7 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
   show('rooms');
  }
  function showInvite(inv){
-  pendingInv=inv;showSetup('join');
+  showSetup('join');pendingInv=inv;
   $('joinPanel').innerHTML='<h2 style="text-align:center">♡ You are invited ♡</h2><p class="small" id="invText" style="text-align:center"></p><label>Who are you?</label><select id="joinWho"></select><button class="btn" id="acceptInvite" style="width:100%">Join this world 💗</button><p class="small" style="text-align:center">This world will be saved to your account.</p>';
   $('invText').textContent="Pick who you are to enter this little world.";
   inv.p.forEach((n,k)=>{const o=document.createElement('option');o.value=k;o.textContent=n;$('joinWho').append(o)});
