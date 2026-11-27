@@ -263,6 +263,29 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
 </section>
 </main>
 <div id="catLetterScene"><div class="sceneGround"></div><div class="sceneCaption">A little letter is arriving... 💌</div><div class="sceneCat">🐈</div><div class="sceneEnvelope">💌</div><div class="sceneHearts">💗 ✨ 💕</div></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyC1E_dNh7BDRPXqaUq40pF64xCjwIVqA08",
+  authDomain: "ourlittleworld-4742a.firebaseapp.com",
+  databaseURL: "https://ourlittleworld-4742a-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ourlittleworld-4742a",
+  storageBucket: "ourlittleworld-4742a.firebasestorage.app",
+  messagingSenderId: "767812810491",
+  appId: "1:767812810491:web:7d1aa64e1c4fea9fdf625e",
+  measurementId: "G-VY8HSG4BXL"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+window.__firebaseAuthReady = signInAnonymously(auth).then(credential => {
+  window.__getFirebaseToken = () => credential.user.getIdToken();
+  return credential.user;
+}).catch(error => {
+  console.error("Firebase anonymous sign-in failed", error);
+  throw error;
+});
+</script>
 <script>
 const $=id=>document.getElementById(id);
 const DEFAULT={rel:"love",from:"Your favorite person",to:"My favorite person",start:"",note:"Thank you for making my days brighter.\nYou make ordinary moments feel special.\nI'm so lucky to have you. Let's keep making lovely memories together. ♡"};
@@ -354,10 +377,10 @@ async function postNote(n){if(gdb){try{await gdb.collection("chats/"+gId()+"/not
 async function postMail(m){if(gdb){try{await gdb.collection("chats/"+gId()+"/mails").add(m);gPoll&&gPoll().catch(()=>{})}catch(e){}}else{flowerMails.push({...m,id:Date.now(),read:false});flowerMails=flowerMails.slice(-50);localStorage.setItem("loveFlowerMails",JSON.stringify(flowerMails))}}
 let gPoll=null;
 function makeRT(base,id){
- const U=p=>base+"/worlds/"+id+(p?"/"+p:"")+".json";
+ const U=async p=>{await window.__firebaseAuthReady;const token=await window.__getFirebaseToken();return base+"/worlds/"+id+(p?"/"+p:"")+".json?auth="+encodeURIComponent(token)};
  const map=path=>{const r=path.split("/").slice(2);if(r[0]==="members")r[0]="garden";return r.join("/")};
- const send=async(p,method,d)=>{const r=await fetch(U(p),{method,body:JSON.stringify(d)});if(!r.ok)throw new Error("http "+r.status)};
- return{rt:true,async load(){const r=await fetch(U(""));if(!r.ok)throw new Error("http "+r.status);return (await r.json())||{}},
+ const send=async(p,method,d)=>{const url=await U(p);const r=await fetch(url,{method,body:JSON.stringify(d)});if(!r.ok)throw new Error("http "+r.status)};
+ return{rt:true,async load(){const url=await U("");const r=await fetch(url);if(!r.ok)throw new Error("http "+r.status);return (await r.json())||{}},
   collection:path=>({add:d=>send(map(path),"POST",d)}),doc:path=>({set:d=>send(map(path),"PUT",d)})}
 }
 async function initGarden(){
