@@ -185,21 +185,38 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
 <label>Our special day</label><input id="start" type="date">
 <label>Your love note</label><textarea id="note" maxlength="500"></textarea>
 <p class="small">Your settings are saved on this device.</p>
-<label>Server URL (optional)</label><input id="srv" value="https://ourlittleworld-4742a-default-rtdb.asia-southeast1.firebasedatabase.app" placeholder="https://xxxx.firebasedatabase.app">
 <div class="accountBox"><div class="small">Invite someone anytime 💌</div><input id="invLink" readonly placeholder="Invite link"><button class="btn secondary" id="copyInv" style="width:100%;margin:6px 0 0">Copy invite link</button><input id="invCode" readonly placeholder="Invite code" style="margin-top:10px"><button class="btn secondary" id="copyCode" style="width:100%;margin:6px 0 0">Copy invite code</button><p class="small" style="margin:8px 0 0">If the link does not open the invitation, send the code. They can paste it under “Join a little world”.</p></div>
+<button class="btn secondary" id="goRooms" style="width:100%;margin:6px 0">🏠 My worlds</button>
 <div class="actions"><button class="btn" id="save">Save 💗</button><button class="btn secondary" id="close">Close</button></div>
 </div></div>
 <main>
+<section id="loading" class="screen on"><div class="hero"><div style="font-size:54px">💗🐾💌</div><h1>Loading…</h1></div></section>
+<section id="account" class="screen">
+<div class="hero"><div style="font-size:54px">💗🐾💌</div><h1>Our Little World</h1><p class="small" id="acctNote">Sign in to open your little worlds.</p></div>
+<div class="card panel" style="text-align:left">
+<label>Email</label><input id="acctEmail" type="email" autocomplete="email" placeholder="you@example.com">
+<label>Password (6+ characters)</label><input id="acctPass" type="password" autocomplete="current-password" placeholder="Password">
+<button class="btn" id="btnSignIn" style="width:100%">Sign in 💗</button>
+<button class="btn secondary" id="btnSignUp" style="width:100%">Create account ✨</button>
+<button class="btn secondary" id="btnReset" style="width:100%">Forgot password?</button>
+<p class="small" id="acctErr" style="text-align:center"></p>
+</div></section>
+<section id="rooms" class="screen">
+<div class="hero"><div style="font-size:54px">🏠💞</div><h1>My little worlds</h1><p class="small" id="roomsWho"></p></div>
+<div class="card panel" style="text-align:left"><div id="roomList"></div>
+<button class="btn" id="newRoom" style="width:100%">Create a new world ♡</button>
+<button class="btn secondary" id="joinRoom" style="width:100%">Join with a code 🔑</button>
+<button class="btn secondary" id="signOutBtn" style="width:100%">Sign out</button></div></section>
 <section id="setup" class="screen">
 <div class="hero"><div style="font-size:54px">💗🐾💌</div><h1>Start your little story</h1><p class="small">Create a tiny world, just for two.</p></div>
 <div class="card panel" style="text-align:left">
-<div id="createPanel"><button class="btn secondary" id="resumeWorld" style="width:100%;display:none;margin-bottom:12px">← Back to my current world</button>
+<div id="createPanel"><button class="btn secondary" id="resumeWorld" style="width:100%;margin-bottom:12px">← My worlds</button>
 <h2 style="text-align:center">♡ Create our world ♡</h2>
 <label>Your name</label><input id="setupA" maxlength="24" placeholder="Your name">
 <label>Everyone else (one name per line, up to 7)</label><textarea id="setupOthers" maxlength="150" placeholder="Mia&#10;Ken" style="min-height:70px"></textarea><label>Who is this world for?</label><select id="setupRel"><option value="love">Partner 💗</option><option value="friend">Friend 🌼</option><option value="family">Family 🏡</option></select>
 <label>Your special day</label><input id="setupDate" type="date">
 <label>Your first letter 💌</label><textarea id="setupLetter" maxlength="300" placeholder="Write the first message of your story..."></textarea>
-<label>Server URL (optional, for chat without login)</label><input id="setupServer" value="https://ourlittleworld-4742a-default-rtdb.asia-southeast1.firebasedatabase.app" placeholder="https://xxxx.firebasedatabase.app"><button class="btn" id="createWorld" style="width:100%">Create our little world ♡</button>
+<button class="btn" id="createWorld" style="width:100%">Create our little world ♡</button>
 </div>
 <div id="createdPanel" style="display:none;text-align:center">
 <h2>It's yours! 💞</h2><p class="small">Your world is ready. Send this link (or the code below) to the person you made it for.</p>
@@ -210,7 +227,7 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
 <div id="joinPanel"><h2 style="text-align:center">♡ Join a little world ♡</h2><p class="small" style="text-align:center">Got an invitation link or code? Paste it below.</p><label>Our invitation code</label><input id="joinCode" placeholder="Paste couple code"><button class="btn secondary" id="joinByCode" style="width:100%">Join with code</button></div>
 </div>
 </section>
-<section id="welcome" class="screen on">
+<section id="welcome" class="screen">
   <button class="envelope" id="open"><span class="letter">💌</span><span class="mini">💗</span></button>
   <h1>You have a little message!</h1>
   <p class="small">Someone made something just for you ✨</p>
@@ -265,26 +282,25 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
 <div id="catLetterScene"><div class="sceneGround"></div><div class="sceneCaption">A little letter is arriving... 💌</div><div class="sceneCat">🐈</div><div class="sceneEnvelope">💌</div><div class="sceneHearts">💗 ✨ 💕</div></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 const firebaseConfig = {
   apiKey: "AIzaSyC1E_dNh7BDRPXqaUq40pF64xCjwIVqA08",
   authDomain: "ourlittleworld-4742a.firebaseapp.com",
   databaseURL: "https://ourlittleworld-4742a-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "ourlittleworld-4742a",
-  storageBucket: "ourlittleworld-4742a.firebasestorage.app",
-  messagingSenderId: "767812810491",
-  appId: "1:767812810491:web:7d1aa64e1c4fea9fdf625e",
-  measurementId: "G-VY8HSG4BXL"
+  appId: "1:767812810491:web:7d1aa64e1c4fea9fdf625e"
 };
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-window.__firebaseAuthReady = signInAnonymously(auth).then(credential => {
-  window.__getFirebaseToken = () => credential.user.getIdToken();
-  return credential.user;
-}).catch(error => {
-  console.error("Firebase anonymous sign-in failed", error);
-  throw error;
-});
+const auth = getAuth(initializeApp(firebaseConfig));
+let first; const ready = new Promise(r => first = r);
+window.FB = {
+  user: null, ready, onChange: null,
+  signUp: (e, p) => createUserWithEmailAndPassword(auth, e, p),
+  signIn: (e, p) => signInWithEmailAndPassword(auth, e, p),
+  signOut: () => signOut(auth),
+  reset: e => sendPasswordResetEmail(auth, e),
+  token: () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error("not signed in"))
+};
+onAuthStateChanged(auth, u => { window.FB.user = u; first(u); if (window.FB.onChange) window.FB.onChange(u); });
 </script>
 <script>
 const $=id=>document.getElementById(id);
@@ -340,7 +356,7 @@ function deliver(){
        const ch=msg[i++];$("typed").textContent+=ch;
        if(i%3===0&&ch!==" ")S.type();
        if(i>=msg.length){
-         clearInterval(timer);$("continue").style.display="inline-block";localStorage.setItem("loveSeen","1");
+         clearInterval(timer);$("continue").style.display="inline-block";localStorage.setItem("loveSeen_"+gId(),"1");window.markSeen&&window.markSeen();
          S.sparkle();floatLove(28);
        }
      },48);
@@ -376,8 +392,9 @@ const markRead=m=>{const s=readSet();s.add(String(m.id));localStorage.setItem("l
 async function postNote(n){if(gdb){try{await gdb.collection("chats/"+gId()+"/notes").add(n);gPoll&&gPoll().catch(()=>{})}catch(e){}}else{notes.push(n);notes=notes.slice(-30);localStorage.setItem("loveNotes",JSON.stringify(notes));renderNotes()}}
 async function postMail(m){if(gdb){try{await gdb.collection("chats/"+gId()+"/mails").add(m);gPoll&&gPoll().catch(()=>{})}catch(e){}}else{flowerMails.push({...m,id:Date.now(),read:false});flowerMails=flowerMails.slice(-50);localStorage.setItem("loveFlowerMails",JSON.stringify(flowerMails))}}
 let gPoll=null;
+const SERVER="https://ourlittleworld-4742a-default-rtdb.asia-southeast1.firebasedatabase.app";
 function makeRT(base,id){
- const U=async p=>{await window.__firebaseAuthReady;const token=await window.__getFirebaseToken();return base+"/worlds/"+id+(p?"/"+p:"")+".json?auth="+encodeURIComponent(token)};
+ const U=async p=>{const token=await window.FB.token();return base+"/worlds/"+id+(p?"/"+p:"")+".json?auth="+encodeURIComponent(token)};
  const map=path=>{const r=path.split("/").slice(2);if(r[0]==="members")r[0]="garden";return r.join("/")};
  const send=async(p,method,d)=>{const url=await U(p);const r=await fetch(url,{method,body:JSON.stringify(d)});if(!r.ok)throw new Error("http "+r.status)};
  return{rt:true,async load(){const url=await U("");const r=await fetch(url);if(!r.ok)throw new Error("http "+r.status);return (await r.json())||{}},
@@ -428,48 +445,110 @@ function sendFlowerMail(){const text=$("flowerText").value.trim();if(!text)retur
 function renderMailAccounts(){const sel=$("mailTo"),keep=sel.value;sel.innerHTML="";people().forEach((n,k)=>{if(k===me)return;const o=document.createElement("option");o.value=k;o.textContent=n;sel.append(o)});if(people().length>2){const o=document.createElement("option");o.value=-1;o.textContent="Everyone";sel.append(o)}if(keep)sel.value=keep;$("mailAccountStatus").textContent="Sending as "+myName()+" 🐾 · "+(gdb?"live 💞":"this device only")}
 $("sendFlower").onclick=sendFlowerMail;
 function renderAccounts(){$("accountStatus").textContent="Posting as "+myName()+" 🐾 · "+(gdb?"live chat 💞":"this device only")}
-$("settings").onclick=()=>{window.fillInvite&&window.fillInvite();$("people").value=people().join("\n");$("srv").value=cfg.server||"";$("start").value=cfg.start;$("note").value=cfg.note;$("modal").classList.add("open");S.tap()};
+$("settings").onclick=()=>{window.fillInvite&&window.fillInvite();$("people").value=people().join("\n");$("start").value=cfg.start;$("note").value=cfg.note;$("modal").classList.add("open");S.tap()};
 $("close").onclick=()=>$("modal").classList.remove("open");
-$("save").onclick=()=>{let names=$("people").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,8);while(names.length<2)names.push("Person "+(names.length+1));if(me>=names.length)me=0;cfg={...cfg,server:$("srv").value.trim(),people:names,from:names[0],to:names[1],start:$("start").value,note:$("note").value.trim()||DEFAULT.note};localStorage.setItem("loveCfg",JSON.stringify(cfg));$("modal").classList.remove("open");renderAnniversary();renderAccounts();renderMailAccounts();renderMailbox();initGarden();floatLove(15);S.sparkle()};
+$("save").onclick=()=>{let names=$("people").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,8);while(names.length<2)names.push("Person "+(names.length+1));if(me>=names.length)me=0;cfg={...cfg,server:SERVER,people:names,from:names[0],to:names[1],start:$("start").value,note:$("note").value.trim()||DEFAULT.note};localStorage.setItem("loveCfg",JSON.stringify(cfg));$("modal").classList.remove("open");renderAnniversary();renderAccounts();renderMailAccounts();renderMailbox();initGarden();window.syncRoom&&window.syncRoom();floatLove(15);S.sparkle()};
 $("sound").onclick=()=>{muted=!muted;$("sound").textContent=muted?"🔕":"🔔";if(!muted){audio();S.tap()}};
 let lastBgSound=0;document.addEventListener("pointerdown",e=>{audio();if(e.target.closest("button,input,textarea,select,a,[role=button]"))return;const now=Date.now();if(now-lastBgSound>90){lastBgSound=now;S.tap()}},{passive:true});
 renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAccounts();renderMailbox();
 
-// Setup flow: a plain link starts fresh; an invitation link/code joins someone's world.
-(function coupleSetup(){
- const A32="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",KEYS=['loveCfg','loveGarden','loveNotes','loveFlowerMails','loveAccount','loveSetupComplete','loveCoupleId','loveSeen','loveMe','loveReadMails'];
+// Accounts + rooms: sign in once, open any of your worlds on any device.
+(function app(){
+ const A32="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
  const enc=o=>{const u=new TextEncoder().encode(JSON.stringify(o));let bits=0,v=0,s="";for(const b of u){v=(v<<8)|b;bits+=8;while(bits>=5){s+=A32[(v>>>(bits-5))&31];bits-=5}v&=(1<<bits)-1}if(bits)s+=A32[(v<<(5-bits))&31];return s};
  const dec=s=>{let bits=0,v=0;const out=[];for(const ch of s.toUpperCase()){const k=A32.indexOf(ch);if(k<0)continue;v=(v<<5)|k;bits+=5;if(bits>=8){out.push((v>>>(bits-8))&255);bits-=8;v&=(1<<bits)-1}}return JSON.parse(new TextDecoder().decode(new Uint8Array(out)))};
  const norm=o=>{if(!o||!o.id)return null;if(!o.p)o.p=[o.a||'Person 1',o.b||'Person 2'];o.p=o.p.slice(0,8);return o};
  const parseCode=s=>{const m=String(s).match(/i-([A-Za-z2-7]+)/);if(!m)return null;try{return norm(dec(m[1]))}catch(e){return null}};
- function fromLoc(){const p=new URLSearchParams(location.search);if(p.get('couple'))return norm({id:p.get('couple'),a:p.get('a'),b:p.get('b'),d:p.get('d'),m:p.get('m'),r:p.get('r')||'love'});return parseCode(location.hash)}
+ const fromLoc=()=>parseCode(location.hash);
+ const nm=p=>p.length<=2?p.join(' & '):p.slice(0,-1).join(', ')+' & '+p[p.length-1];
+ let rooms={},pendingInv=null,rid=0;
+ const JOIN_HTML=$('joinPanel').innerHTML;
  function refresh(){renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAccounts();renderMailbox()}
- function clearWorld(){KEYS.forEach(k=>localStorage.removeItem(k));cfg={...DEFAULT};garden={count:0,last:""};notes=[];flowerMails=[];me=0}
- function applySetup(c,who){clearWorld();me=who||0;cfg={...DEFAULT,rel:c.r||'love',server:c.s||'',people:c.p,from:c.p[0],to:c.p[1]||'',start:c.d||'',note:c.m||DEFAULT.note};localStorage.setItem('loveCfg',JSON.stringify(cfg));localStorage.setItem('loveSetupComplete','1');localStorage.setItem('loveCoupleId',c.id||'');localStorage.setItem('loveMe',String(me));refresh();initGarden()}
- window.fillInvite=()=>{const id=localStorage.getItem('loveCoupleId');if(!id){$('invLink').value='';$('invCode').value='';return}const code='i-'+enc({id,p:people(),d:cfg.start,m:cfg.note,r:cfg.rel,s:cfg.server||''});$('invCode').value=code;$('invLink').value=location.href.split('#')[0].split('?')[0]+'#'+code};
+ async function ur(method,sub,body){const t=await FB.token();const r=await fetch(SERVER+"/users/"+FB.user.uid+(sub?"/"+sub:"")+".json?auth="+encodeURIComponent(t),{method,body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw new Error("http "+r.status);return r.json()}
+ const saveRec=rec=>ur('PUT','rooms/'+rec.id,rec);
+ function applyRoom(rec){
+  me=rec.me||0;cfg={...DEFAULT,rel:rec.r||'love',server:SERVER,people:rec.p,from:rec.p[0],to:rec.p[1]||'',start:rec.d||'',note:rec.m||DEFAULT.note};
+  garden={count:0,last:""};notes=[];flowerMails=[];
+  localStorage.setItem('loveCfg',JSON.stringify(cfg));localStorage.setItem('loveSetupComplete','1');localStorage.setItem('loveCoupleId',rec.id);localStorage.setItem('loveMe',String(me));localStorage.setItem('loveLastRoom',rec.id);
+  refresh();initGarden();
+ }
+ function enter(){const id=gId();if(localStorage.getItem('loveSeen_'+id)==='1'||(rooms[id]&&rooms[id].seen)){show('home');renderAnniversary();S.sparkle()}else show('welcome')}
+ function openRoom(rec){applyRoom(rec);enter()}
+ window.markSeen=()=>{const id=gId();if(rooms[id]&&!rooms[id].seen){rooms[id].seen=1;ur('PUT','rooms/'+id+'/seen',1).catch(()=>{})}};
+ window.syncRoom=()=>{const id=gId();if(!id||!window.FB||!FB.user)return;const rec={...(rooms[id]||{}),id,p:people(),d:cfg.start||'',m:cfg.note||'',r:cfg.rel||'love',me,t:Date.now()};rooms[id]=rec;saveRec(rec).catch(()=>{})};
+ window.fillInvite=()=>{const id=gId();if(!id){$('invLink').value='';$('invCode').value='';return}const code='i-'+enc({id,p:people(),d:cfg.start,m:cfg.note,r:cfg.rel});$('invCode').value=code;$('invLink').value=location.href.split('#')[0].split('?')[0]+'#'+code};
  const copyEl=(el,btn,label)=>{const ok=()=>{btn.textContent='Copied! 💗';setTimeout(()=>btn.textContent=label,1800)};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(el.value).then(ok).catch(()=>{el.select();document.execCommand('copy');ok()});else{el.select();document.execCommand('copy');ok()}S.tap()};
  $('copyInv').onclick=()=>copyEl($('invLink'),$('copyInv'),'Copy invite link');$('copyCode').onclick=()=>copyEl($('invCode'),$('copyCode'),'Copy invite code');
- function enter(){if(localStorage.getItem('loveSeen')==='1'){show('home');renderAnniversary();S.sparkle()}else show('welcome')}
+ $('copyLink').onclick=()=>copyEl($('createdLink'),$('copyLink'),'Copy our link 🔗');
+
+ // screens
+ function showSetup(mode){
+  $('joinPanel').innerHTML=JOIN_HTML;pendingInv=null;
+  $('createPanel').style.display=mode==='join'?'none':'block';$('createdPanel').style.display='none';$('joinPanel').style.display=mode==='create'?'none':'block';
+  show('setup');
+ }
+ function showRooms(){
+  if(gUnsub){gUnsub();gUnsub=null}
+  $('roomsWho').textContent=FB.user?FB.user.email:'';
+  const l=$('roomList');l.textContent='';const ids=Object.keys(rooms).sort((a,b)=>(rooms[b].t||0)-(rooms[a].t||0));
+  if(!ids.length){const p=document.createElement('p');p.className='small';p.style.textAlign='center';p.textContent='No worlds yet. Create one or join with a code 💌';l.append(p)}
+  ids.forEach(id=>{const r=rooms[id],row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;margin:8px 0';
+   const b=document.createElement('button');b.className='btn';b.style.cssText='flex:1;margin:0;text-align:left';b.textContent='💞 '+nm(r.p)+' · as '+(r.p[r.me]||'?');b.onclick=()=>{S.open();openRoom(r)};
+   const x=document.createElement('button');x.className='btn secondary';x.style.cssText='margin:0;width:44px';x.textContent='✕';x.title='Remove from my worlds';
+   x.onclick=async()=>{if(!confirm('Remove this world from your account? (Messages stay in the world.)'))return;try{await ur('DELETE','rooms/'+id);delete rooms[id];if(localStorage.getItem('loveLastRoom')===id)localStorage.removeItem('loveLastRoom');showRooms()}catch(e){}};
+   row.append(b,x);l.append(row)});
+  show('rooms');
+ }
  function showInvite(inv){
-  show('setup');$('createPanel').style.display='none';$('createdPanel').style.display='none';$('joinPanel').style.display='block';
-  $('joinPanel').innerHTML='<h2 style="text-align:center">♡ You are invited ♡</h2><p class="small" id="invText" style="text-align:center"></p><label>Who are you?</label><select id="joinWho"></select><button class="btn" id="acceptInvite" style="width:100%">Join our world 💗</button><p class="small" style="text-align:center">Your profile is locked on this device once you join.</p>';
+  pendingInv=inv;showSetup('join');
+  $('joinPanel').innerHTML='<h2 style="text-align:center">♡ You are invited ♡</h2><p class="small" id="invText" style="text-align:center"></p><label>Who are you?</label><select id="joinWho"></select><button class="btn" id="acceptInvite" style="width:100%">Join this world 💗</button><p class="small" style="text-align:center">This world will be saved to your account.</p>';
   $('invText').textContent="Pick who you are to enter this little world.";
   inv.p.forEach((n,k)=>{const o=document.createElement('option');o.value=k;o.textContent=n;$('joinWho').append(o)});
-  $('acceptInvite').onclick=()=>{applySetup(inv,parseInt($('joinWho').value,10));enter()}
  }
- initGarden();
- const inv=fromLoc(),mine=localStorage.getItem('loveSetupComplete')==='1';
- $('createWorld').onclick=()=>{const first=$('setupA').value.trim()||'Person 1',others=$('setupOthers').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,7),p=[first,...(others.length?others:['Person 2'])],d=$('setupDate').value,m=$('setupLetter').value.trim()||DEFAULT.note,r=$('setupRel').value,id='w-'+Math.random().toString(36).slice(2,9),o={id,p,d,m,r,s:$('setupServer').value.trim()};
-  applySetup(o,0);
-  const code='i-'+enc(o),base=location.href.split('#')[0].split('?')[0];
+ $('joinPanel').addEventListener('click',async e=>{
+  if(e.target.id==='joinByCode'){const o=parseCode($('joinCode').value);if(!o){$('joinCode').value='';$('joinCode').placeholder='That code looks incomplete 🥲';return}S.tap();if(rooms[o.id])openRoom(rooms[o.id]);else showInvite(o)}
+  if(e.target.id==='acceptInvite'&&pendingInv){const inv=pendingInv,rec={id:inv.id,p:inv.p,d:inv.d||'',m:inv.m||'',r:inv.r||'love',me:parseInt($('joinWho').value,10)||0,t:Date.now()};
+   try{await saveRec(rec)}catch(err){alert('Could not save to your account. Please try again.');return}
+   rooms[rec.id]=rec;history.replaceState(null,'',location.pathname+location.search);openRoom(rec)}
+ });
+ $('createWorld').onclick=async()=>{
+  const first=$('setupA').value.trim()||'Person 1',others=$('setupOthers').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,7),p=[first,...(others.length?others:['Person 2'])],d=$('setupDate').value,m=$('setupLetter').value.trim()||DEFAULT.note,r=$('setupRel').value,id='w-'+Math.random().toString(36).slice(2,9);
+  const rec={id,p,d,m,r,me:0,t:Date.now()};
+  try{await saveRec(rec)}catch(err){alert('Could not save to your account. Please try again.');return}
+  rooms[id]=rec;applyRoom(rec);
+  const code='i-'+enc({id,p,d,m,r}),base=location.href.split('#')[0].split('?')[0];
   $('createdLink').value=base+'#'+code;$('createdCode').value=code;$('createPanel').style.display='none';$('joinPanel').style.display='none';$('createdPanel').style.display='block';S.open()};
- $('copyLink').onclick=()=>{const el=$('createdLink');const ok=()=>{$('copyLink').textContent='Copied! 💗'};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(el.value).then(ok).catch(()=>{el.select();document.execCommand('copy');ok()});else{el.select();document.execCommand('copy');ok()}S.tap()};
  $('enterWorld').onclick=()=>{enter()};
- $('joinByCode').onclick=()=>{const o=parseCode($('joinCode').value);if(!o){$('joinCode').value='';$('joinCode').placeholder='That code looks incomplete 🥲';return}showInvite(o);S.tap()};
- $('resumeWorld').onclick=()=>{enter();S.tap()};
- if(inv){ if(mine&&localStorage.getItem('loveCoupleId')===inv.id)enter(); else showInvite(inv) }
- else if(mine){show('setup');$('resumeWorld').style.display='block'}
- else show('setup');
+ $('resumeWorld').onclick=()=>{S.tap();showRooms()};
+ $('newRoom').onclick=()=>{S.tap();showSetup('create')};
+ $('joinRoom').onclick=()=>{S.tap();showSetup('join')};
+ $('goRooms').onclick=()=>{$('modal').classList.remove('open');showRooms()};
+ $('signOutBtn').onclick=()=>{S.tap();localStorage.removeItem('loveLastRoom');FB.signOut()};
+
+ // sign in / up
+ const msg=e=>({'auth/invalid-credential':'Email or password is not correct.','auth/wrong-password':'Email or password is not correct.','auth/user-not-found':'No account with this email yet.','auth/email-already-in-use':'This email already has an account. Try signing in.','auth/weak-password':'Please use at least 6 characters.','auth/invalid-email':'That email does not look right.','auth/operation-not-allowed':'Email sign-in is not turned on yet in Firebase.','auth/too-many-requests':'Too many tries. Please wait a bit.','auth/network-request-failed':'Network problem. Please try again.'}[e&&e.code]||('Something went wrong ('+((e&&e.code)||e)+')'));
+ const cred=()=>[$('acctEmail').value.trim(),$('acctPass').value];
+ const run=async f=>{$('acctErr').textContent='';try{await f()}catch(e){$('acctErr').textContent=msg(e)}};
+ $('btnSignIn').onclick=()=>run(()=>FB.signIn(...cred()));
+ $('btnSignUp').onclick=()=>run(()=>FB.signUp(...cred()));
+ $('btnReset').onclick=()=>run(async()=>{const [e]=cred();if(!e){$('acctErr').textContent='Type your email first.';return}await FB.reset(e);$('acctErr').textContent='Password reset email sent 💌'});
+
+ async function route(){
+  const my=++rid,inv=fromLoc();
+  if(!FB.user){if(gUnsub){gUnsub();gUnsub=null}rooms={};$('acctNote').textContent=inv?'You are invited! Sign in or create an account to join 💌':'Sign in to open your little worlds.';show('account');return}
+  try{const r=await ur('GET','rooms')||{};rooms={};Object.keys(r).forEach(k=>{rooms[k]={...r[k],id:k}})}catch(e){rooms={}}
+  const lid=localStorage.getItem('loveCoupleId');
+  if(lid&&localStorage.getItem('loveSetupComplete')==='1'&&!rooms[lid]){try{const c=JSON.parse(localStorage.getItem('loveCfg')||'{}'),rec={id:lid,p:c.people||[c.from,c.to].filter(Boolean),d:c.start||'',m:c.note||'',r:c.rel||'love',me:parseInt(localStorage.getItem('loveMe')||'0',10)||0,t:Date.now()};if(rec.p.length>1){await saveRec(rec);rooms[lid]=rec}}catch(e){}}
+  if(my!==rid)return;
+  if(inv){if(rooms[inv.id]){history.replaceState(null,'',location.pathname+location.search);openRoom(rooms[inv.id])}else showInvite(inv);return}
+  const last=localStorage.getItem('loveLastRoom'),ids=Object.keys(rooms);
+  if(last&&rooms[last])openRoom(rooms[last]);else if(ids.length===1)openRoom(rooms[ids[0]]);else showRooms();
+ }
+ const waitFB=()=>new Promise(res=>{let n=0;const t=()=>window.FB?res(true):(++n>250?res(false):setTimeout(t,40));t()});
+ (async()=>{
+  if(!(await waitFB())){$('acctNote').textContent='Could not load sign-in. Please check your connection and reload.';show('account');return}
+  await FB.ready;FB.onChange=()=>route();route();
+ })();
 })();
 
 </script>
