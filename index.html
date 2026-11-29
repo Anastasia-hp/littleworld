@@ -185,6 +185,13 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
 .sres{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin-top:8px;padding:8px;background:#fff4f8;border:2px solid var(--line);border-radius:14px;cursor:pointer;color:var(--ink);font:inherit}
 .sres img{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none}
 .dayh{font-weight:900;color:#ed4f9a;margin:16px 0 0;font-size:13px;text-align:left}
+.pimg{width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid #8e456b;display:none;margin:8px auto}
+#profEmoji{font-size:80px;margin:8px 0;text-align:center}
+.ppl{display:flex;gap:10px;align-items:center;text-align:left;margin-top:10px}
+.ppl .pa{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none;border:2px solid #8e456b}
+.ppl .pe{font-size:34px;width:46px;text-align:center;flex:none}
+.ppl .t{font-weight:900;overflow-wrap:anywhere}.ppl .a{font-size:12px;color:var(--muted)}.ppl .memo{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.rep .avatar img{width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #8e456b;display:block}
 </style>
 </head>
 <body>
@@ -197,6 +204,7 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
 <label>Your love note</label><textarea id="note" maxlength="500"></textarea>
 <p class="small">Your settings are saved on this device.</p>
 <div class="accountBox"><div class="small">Invite someone anytime 💌</div><input id="invLink" readonly placeholder="Invite link"><button class="btn secondary" id="copyInv" style="width:100%;margin:6px 0 0">Copy invite link</button><input id="invCode" readonly placeholder="Invite code" style="margin-top:10px"><button class="btn secondary" id="copyCode" style="width:100%;margin:6px 0 0">Copy invite code</button><p class="small" style="margin:8px 0 0">If the link does not open the invitation, send the code. They can paste it under “Join a little world”.</p></div>
+<button class="btn secondary" id="goProfile" style="width:100%;margin:6px 0">👤 My profile</button>
 <button class="btn secondary" id="switchMe" style="width:100%;margin:6px 0">🔄 Change who I am</button>
 <button class="btn secondary" id="goRooms" style="width:100%;margin:6px 0">🏠 My worlds</button>
 <div class="actions"><button class="btn" id="save">Save 💗</button><button class="btn secondary" id="close">Close</button></div>
@@ -216,9 +224,18 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
 <section id="rooms" class="screen">
 <div class="hero"><div style="font-size:54px">🏠💞</div><h1>My little worlds</h1><p class="small" id="roomsWho"></p></div>
 <div class="card panel" style="text-align:left"><div id="roomList"></div>
+<button class="btn secondary" id="editProfile" style="width:100%">👤 My profile</button>
 <button class="btn" id="newRoom" style="width:100%">Create a new world ♡</button>
 <button class="btn secondary" id="joinRoom" style="width:100%">Join with a code 🔑</button>
 <button class="btn secondary" id="signOutBtn" style="width:100%">Sign out</button></div></section>
+<section id="profile" class="screen">
+<div class="hero"><h1>My profile 👤</h1><p class="small" id="profEmail"></p></div>
+<div class="card panel" style="text-align:center">
+<img id="profImg" class="pimg" alt=""><div id="profEmoji">🐾</div>
+<label class="btn secondary" style="display:inline-block;margin:8px 4px">📷 Change photo<input id="profFile" type="file" accept="image/*" style="display:none"></label><button class="btn secondary" id="profClear">Remove</button>
+<div style="text-align:left"><label>Username</label><input id="profName" maxlength="20" placeholder="e.g. ena_💗"><label>Bio</label><textarea id="profBio" maxlength="120" placeholder="A little about you…"></textarea></div>
+<button class="btn" id="profSave" style="width:100%">Save 💗</button><button class="btn secondary" id="profBack" style="width:100%">← Back</button><p class="small" id="profMsg"></p>
+</div></section>
 <section id="setup" class="screen">
 <div class="hero"><div style="font-size:54px">💗🐾💌</div><h1>Start your little story</h1><p class="small">Create a tiny world, just for two.</p></div>
 <div class="card panel" style="text-align:left">
@@ -270,7 +287,7 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
     <div id="months" style="font-weight:800"></div>
     <div class="ring" id="ring"><div id="ringtext">Our<br>story ♡</div></div>
     <p class="small" id="next"></p><div class="chips" id="milestones"></div>
-  </div>
+  <div id="peopleBox"></div></div>
   <div class="card panel" id="garden" style="display:none"><span class="ribbon">Our tiny garden</span>
     <div class="garden"><div class="speech" id="speech">Grow with love!</div><div class="soil"></div><div class="plant" id="plant">🌱</div></div>
     <div id="stageText" style="font-weight:800">A little seed</div><div class="bar"><i id="progress"></i></div>
@@ -462,6 +479,12 @@ function renderSongs(){const root=$("songList");if(!root)return;root.textContent
   [["Spotify",s.svc==="spotify"&&okLink(s.link)?s.link:"https://open.spotify.com/search/"+q],["Apple Music",s.svc==="apple"&&okLink(s.link)?s.link:"https://music.apple.com/search?term="+q],["YouTube",s.svc==="youtube"&&okLink(s.link)?s.link:"https://music.youtube.com/search?q="+q]].forEach(([n,h])=>{const a=mk("a","","Open in "+n);a.href=h;a.target="_blank";a.rel="noopener noreferrer";lk.append(a)});
   if(s.svc==="link"&&okLink(s.link)){const a=mk("a","","Open link");a.href=s.link;a.target="_blank";a.rel="noopener noreferrer";lk.append(a)}
   c.append(lk);root.append(c)})}
+let profiles={};
+const okPhoto=u=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u||"")&&String(u).length<30000;
+function avatarEl(idx,fb){const s=document.createElement("span");s.className="avatar";const pr=profiles&&profiles[idx];if(pr&&okPhoto(pr.p)){const im=document.createElement("img");im.src=pr.p;im.alt="";s.append(im)}else s.textContent=fb;return s}
+function renderPeople(){const b=$("peopleBox");if(!b)return;b.textContent="";b.append(mk("div","dayh","Our people 💞"));people().forEach((n,k)=>{const pr=(profiles&&profiles[k])||{},row=mk("div","ppl");
+ if(okPhoto(pr.p)){const im=mk("img","pa");im.src=pr.p;im.alt="";row.append(im)}else row.append(mk("div","pe",k===me?"🐾":"🐈"));
+ const w=mk("div");w.style.flex="1";w.append(mk("div","t",n+(k===me?" (you)":"")));if(pr.u)w.append(mk("div","a","@"+pr.u));if(pr.b)w.append(mk("div","memo",pr.b));row.append(w);b.append(row)})}
 let gPoll=null;
 const SERVER="https://ourlittleworld-4742a-default-rtdb.asia-southeast1.firebasedatabase.app";
 function makeRT(base,id){
@@ -472,15 +495,16 @@ function makeRT(base,id){
   collection:path=>({add:d=>send(map(path),"POST",d)}),doc:path=>({set:d=>send(map(path),"PUT",d)})}
 }
 async function initGarden(){
- if(gUnsub){gUnsub();gUnsub=null}gdb=null;gPoll=null;gMembers={};dbNotes=[];dbMails=[];dbSongs=[];songsReady=false;chatReady={n:false,m:false};
+ if(gUnsub){gUnsub();gUnsub=null}gdb=null;gPoll=null;profiles={};gMembers={};dbNotes=[];dbMails=[];dbSongs=[];songsReady=false;chatReady={n:false,m:false};
  const id=gId(),srv=(cfg.server||"").trim().replace(/\/+$/,"");
  const applyM=m=>{gMembers=m||{};renderGarden()};
  const applyN=arr=>{const fresh=chatReady.n&&arr.some(n=>!dbNotes.find(o=>o.id===n.id)&&n.si!==me);dbNotes=arr;chatReady.n=true;renderNotes();if(fresh)S.pop()};
  const applyS=arr=>{const fresh=songsReady&&arr.some(s=>!dbSongs.find(o=>o.id===s.id)&&s.si!==me);dbSongs=arr;songsReady=true;renderSongs();if(fresh){S.sparkle();floatLove(8)}};
+ const applyP=o=>{profiles=o||{};renderPeople();renderNotes()};
  const applyL=arr=>{const fresh=chatReady.m&&arr.some(n=>!dbMails.find(o=>o.id===n.id)&&(n.ti===me||(n.ti===-1&&n.fi!==me)));dbMails=arr;chatReady.m=true;renderMailbox();if(fresh){S.meow();floatLove(10)}};
  if(id&&/^https:\/\//.test(srv)){
   const rt=makeRT(srv,id),ents=o=>Object.entries(o||{}).map(([k,v])=>({...v,id:k}));
-  const poll=async()=>{const d=await rt.load();applyM(d.garden);applyN(ents(d.notes));applyL(ents(d.mails));applyS(ents(d.songs))};
+  const poll=async()=>{const d=await rt.load();applyM(d.garden);applyN(ents(d.notes));applyL(ents(d.mails));applyS(ents(d.songs));applyP(d.profiles)};
   try{await poll();gdb=rt;gPoll=poll;const tm=setInterval(()=>{if(!document.hidden)poll().catch(()=>{})},4000);gUnsub=()=>clearInterval(tm)}catch(e){gdb=null}
  }
  if(!gdb){
@@ -510,7 +534,7 @@ let me=parseInt(localStorage.getItem("loveMe")||"0",10)||0;
 const people=()=>cfg.people&&cfg.people.length>1?cfg.people:[cfg.from,cfg.to];
 const myName=()=>people()[me]||people()[0];
 const namesText=()=>{const p=people();return p.length<=2?p.join(" & "):p.slice(0,-1).join(", ")+" & "+p[p.length-1]};
-function renderNotes(){const root=$("replies");root.innerHTML="";getNotes().slice().sort((a,b)=>a.time-b.time).forEach(n=>{const mineMsg=n.si===me,row=document.createElement("div");row.className="rep"+(mineMsg?" mine":"");const av=document.createElement("span");av.className="avatar";av.textContent=mineMsg?"🐾":"🐈";const wrap=document.createElement("div"),msg=document.createElement("div"),sender=document.createElement("div");sender.className="sender";sender.textContent=n.sender||"Someone";msg.className="message";msg.textContent=n.text;const time=document.createElement("small");time.textContent=new Date(n.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});wrap.append(sender,msg,time);row.append(av,wrap);root.append(row)});root.scrollTop=root.scrollHeight}
+function renderNotes(){const root=$("replies");root.innerHTML="";getNotes().slice().sort((a,b)=>a.time-b.time).forEach(n=>{const mineMsg=n.si===me,row=document.createElement("div");row.className="rep"+(mineMsg?" mine":"");const av=avatarEl(n.si,mineMsg?"🐾":"🐈");const wrap=document.createElement("div"),msg=document.createElement("div"),sender=document.createElement("div");sender.className="sender";sender.textContent=n.sender||"Someone";msg.className="message";msg.textContent=n.text;const time=document.createElement("small");time.textContent=new Date(n.time).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});wrap.append(sender,msg,time);row.append(av,wrap);root.append(row)});root.scrollTop=root.scrollHeight}
 $("send").onclick=()=>{const text=$("reply").value.trim();if(!text)return;postNote({text,sender:myName(),si:me,time:Date.now()});$("reply").value="";S.send();floatLove(16)};
 function renderMailbox(){const root=$("inbox");root.innerHTML="";const mineMails=getMails().filter(m=>m.ti===me||(m.ti===-1&&m.fi!==me)).sort((a,b)=>b.time-a.time);if(!mineMails.length){root.innerHTML='<p class="small">No letters yet. A little mailbox waiting for love… 💌</p>';return}mineMails.forEach(m=>{const b=document.createElement("button");b.className="btn secondary";b.style.display="block";b.style.width="100%";b.style.margin="8px 0";b.textContent=(isRead(m)?"📬 ":"💌 NEW! ")+m.from+" · "+new Date(m.time).toLocaleString();b.onclick=()=>{markRead(m);const scene=$("catLetterScene");scene.classList.add("show");scene.querySelector(".sceneCat").style.animation="none";void scene.offsetWidth;scene.querySelector(".sceneCat").style.animation="catLetterWalk 2.1s steps(14,end) forwards";S.open();setTimeout(()=>{scene.classList.remove("show");const panel=$("openedMail");panel.style.display="block";panel.textContent="Dear "+myName()+",\n\n"+m.text+"\n\nWith love, "+m.from+" 🐾";S.sparkle();renderMailbox()},2700);renderMailbox()};root.append(b)})}
 function sendFlowerMail(){const text=$("flowerText").value.trim();if(!text)return;const ti=parseInt($("mailTo").value,10);postMail({from:myName(),fi:me,to:ti===-1?"everyone":people()[ti],ti,text,time:Date.now()});$("flowerText").value="";$("openedMail").style.display="none";S.send();floatLove(20);renderMailbox();$("mailAccountStatus").textContent="Flower letter sent! 💐"}
@@ -533,9 +557,14 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
  const parseCode=s=>{const m=String(s).match(/i-([A-Za-z2-7]+)/);if(!m)return null;try{return norm(dec(m[1]))}catch(e){return null}};
  const fromLoc=()=>parseCode(location.hash);
  const nm=p=>p.length<=2?p.join(' & '):p.slice(0,-1).join(', ')+' & '+p[p.length-1];
- let rooms={},pendingInv=null,rid=0;
+ let rooms={},pendingInv=null,rid=0,prof={},tmpPhoto='',profFrom='rooms';
+ const loadProfile=async()=>{try{prof=await ur('GET','profile')||{}}catch(e){prof={}}};
+ async function publishTo(roomId,slot){if(!roomId)return;try{await makeRT(SERVER,roomId).doc("x/"+roomId+"/profiles/"+slot).set({u:prof.u||'',b:prof.b||'',p:prof.p||'',t:Date.now()})}catch(e){}}
+ function setPhoto(p){tmpPhoto=okPhoto(p)?p:'';const img=$('profImg');if(tmpPhoto){img.src=tmpPhoto;img.style.display='block';$('profEmoji').style.display='none'}else{img.style.display='none';$('profEmoji').style.display='block'}}
+ function showProfile(){$('profEmail').textContent=FB.user?FB.user.email:'';$('profName').value=prof.u||'';$('profBio').value=prof.b||'';$('profMsg').textContent='';setPhoto(prof.p||'');show('profile')}
+ function resizePhoto(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=160;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,160,160);URL.revokeObjectURL(url);let q=.85,d=c.toDataURL('image/jpeg',q);while(d.length>24000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q)}d.length>29000?rej(new Error('big')):res(d)};im.onerror=()=>rej(new Error('img'));im.src=url})}
  const JOIN_HTML=$('joinPanel').innerHTML;
- function refresh(){renderSongs();renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAccounts();renderMailbox()}
+ function refresh(){renderPeople();renderSongs();renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAccounts();renderMailbox()}
  async function ur(method,sub,body){const t=await FB.token();const r=await fetch(SERVER+"/users/"+FB.user.uid+(sub?"/"+sub:"")+".json?auth="+encodeURIComponent(t),{method,body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw new Error("http "+r.status);return r.json()}
  const saveRec=rec=>ur('PUT','rooms/'+rec.id,rec);
  function applyRoom(rec){
@@ -545,7 +574,7 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
   refresh();initGarden();
  }
  function enter(){const id=gId();if(localStorage.getItem('loveSeen_'+id)==='1'||(rooms[id]&&rooms[id].seen)){show('home');renderAnniversary();S.sparkle()}else show('welcome')}
- function openRoom(rec){applyRoom(rec);enter()}
+ function openRoom(rec){applyRoom(rec);if(prof.u||prof.b||prof.p)publishTo(rec.id,rec.me);enter()}
  window.markSeen=()=>{const id=gId();if(rooms[id]&&!rooms[id].seen){rooms[id].seen=1;ur('PUT','rooms/'+id+'/seen',1).catch(()=>{})}};
  window.syncRoom=()=>{const id=gId();if(!id||!window.FB||!FB.user)return;const rec={...(rooms[id]||{}),id,p:people(),d:cfg.start||'',m:cfg.note||'',r:cfg.rel||'love',me,t:Date.now()};rooms[id]=rec;saveRec(rec).catch(()=>{})};
  window.fillInvite=()=>{const id=gId();if(!id){$('invLink').value='';$('invCode').value='';return}const code='i-'+enc({id,p:people(),d:cfg.start,m:cfg.note,r:cfg.rel});$('invCode').value=code;$('invLink').value=location.href.split('#')[0].split('?')[0]+'#'+code};
@@ -561,7 +590,7 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
  }
  function showRooms(){
   if(gUnsub){gUnsub();gUnsub=null}
-  $('roomsWho').textContent=FB.user?FB.user.email:'';
+  $('roomsWho').textContent=(prof.u?prof.u+' · ':'')+(FB.user?FB.user.email:'');
   const l=$('roomList');l.textContent='';const ids=Object.keys(rooms).sort((a,b)=>(rooms[b].t||0)-(rooms[a].t||0));
   if(!ids.length){const p=document.createElement('p');p.className='small';p.style.textAlign='center';p.textContent='No worlds yet. Create one or join with a code 💌';l.append(p)}
   ids.forEach(id=>{const r=rooms[id],row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;margin:8px 0';
@@ -596,6 +625,13 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
  $('newRoom').onclick=()=>{S.tap();showSetup('create')};
  $('joinRoom').onclick=()=>{S.tap();showSetup('join')};
  $('switchMe').onclick=()=>{const r=rooms[gId()];$('modal').classList.remove('open');if(r)showInvite(r);else showRooms()};
+ $('profFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{setPhoto(await resizePhoto(f));$('profMsg').textContent=''}catch(err){$('profMsg').textContent='Could not use that photo. Try another one.'}};
+ $('profClear').onclick=()=>{S.tap();setPhoto('')};
+ $('profSave').onclick=async()=>{const np={u:$('profName').value.trim().slice(0,20),b:$('profBio').value.trim().slice(0,120),p:tmpPhoto};$('profMsg').textContent='Saving…';
+  try{await ur('PUT','profile',np);prof=np;await Promise.all(Object.values(rooms).map(r=>publishTo(r.id,r.me)));$('profMsg').textContent='Saved 💗';S.sparkle();if(gPoll)gPoll().catch(()=>{})}catch(e){$('profMsg').textContent='Could not save. Please try again.'}};
+ $('profBack').onclick=()=>{S.tap();if(profFrom==='home')show('home');else showRooms()};
+ $('editProfile').onclick=()=>{S.tap();profFrom='rooms';showProfile()};
+ $('goProfile').onclick=()=>{$('modal').classList.remove('open');profFrom='home';showProfile()};
  $('goRooms').onclick=()=>{$('modal').classList.remove('open');showRooms()};
  $('signOutBtn').onclick=()=>{S.tap();localStorage.removeItem('loveLastRoom');FB.signOut()};
 
@@ -611,6 +647,7 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
   const my=++rid,inv=fromLoc();
   if(!FB.user){if(gUnsub){gUnsub();gUnsub=null}rooms={};$('acctNote').textContent=inv?'You are invited! Sign in or create an account to join 💌':'Sign in to open your little worlds.';show('account');return}
   try{const r=await ur('GET','rooms')||{};rooms={};Object.keys(r).forEach(k=>{rooms[k]={...r[k],id:k}})}catch(e){rooms={}}
+  await loadProfile();
   const lid=localStorage.getItem('loveCoupleId');
   if(lid&&localStorage.getItem('loveSetupComplete')==='1'&&!rooms[lid]){try{const c=JSON.parse(localStorage.getItem('loveCfg')||'{}'),rec={id:lid,p:c.people||[c.from,c.to].filter(Boolean),d:c.start||'',m:c.note||'',r:c.rel||'love',me:parseInt(localStorage.getItem('loveMe')||'0',10)||0,t:Date.now()};if(rec.p.length>1){await saveRec(rec);rooms[lid]=rec}}catch(e){}}
   if(my!==rid)return;
