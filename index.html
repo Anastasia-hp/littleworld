@@ -174,6 +174,17 @@ h1,h2,.small,.btn,.tab,.bubble,.card{letter-spacing:0}
 
 select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--ink);padding:12px;border-radius:3px;margin:0}
 #createdCode{margin-top:8px;width:100%;border:2px solid var(--line);padding:10px;font-size:11px;background:#fff4f8;color:var(--ink)}
+.song{background:#fff0f6;border:2px solid var(--line);border-radius:18px;padding:12px;margin-top:10px;text-align:left}
+.song .row{display:flex;gap:10px;align-items:center}
+.song img.art{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none}
+.song .t{font-weight:900;overflow-wrap:anywhere}.song .a{font-size:12px;color:var(--muted)}
+.song .memo{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.song iframe{width:100%;border:0;border-radius:14px;margin-top:8px}
+.song audio{width:100%;margin-top:8px}
+.song .links{margin-top:6px}.song .links a,.song .links button{display:inline-block;font-size:12px;font-weight:800;text-decoration:none;color:#8e456b;background:#fff;border:2px solid #8e456b;border-radius:999px;padding:5px 11px;margin:4px 4px 0 0;cursor:pointer;font-family:inherit}
+.sres{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin-top:8px;padding:8px;background:#fff4f8;border:2px solid var(--line);border-radius:14px;cursor:pointer;color:var(--ink);font:inherit}
+.sres img{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none}
+.dayh{font-weight:900;color:#ed4f9a;margin:16px 0 0;font-size:13px;text-align:left}
 </style>
 </head>
 <body>
@@ -251,6 +262,7 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
     <button class="tab active" data-tab="anniversary">💞 Us</button>
     <button class="tab" data-tab="garden">🌷 Garden</button>
     <button class="tab" data-tab="mailbox">📨 Mail</button>
+    <button class="tab" data-tab="songs">🎵 Song</button>
     <button class="tab" data-tab="guestbook">💌 Notes</button>
   </div>
   <div class="card panel" id="anniversary"><span class="ribbon">Every day with you</span>
@@ -270,6 +282,17 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
     <textarea id="flowerText" maxlength="500" placeholder="Write a little flower message... 💗"></textarea>
     <button class="btn" id="sendFlower">Send with a bouquet 💐</button>
     <h2 style="margin-top:22px">📨 Inbox</h2><div id="inbox"></div><div id="openedMail" class="bubble" style="display:none;text-align:left"></div>
+  </div>
+  <div class="card panel" id="songs" style="display:none"><span class="ribbon">Song of the day</span>
+    <p class="small" style="margin-top:8px">Share one song a day 🎧 Search, or paste a Spotify / Apple Music / YouTube link.</p>
+    <div class="accountBox"><div class="small" id="songStatus"></div></div>
+    <input id="songQ" maxlength="300" placeholder="Song, artist, or a link…">
+    <button class="btn secondary" id="songSearch" style="width:100%">Search 🔍</button>
+    <div id="songResults"></div>
+    <div id="songPick" class="song" style="display:none"><div class="row"><img class="art" id="pickArt" alt="" style="display:none"><div style="flex:1"><input id="pickTitle" maxlength="120" placeholder="Song title"><input id="pickArtist" maxlength="120" placeholder="Artist"></div></div>
+      <textarea id="songMemo" maxlength="200" placeholder="Why this song today? 💭"></textarea>
+      <button class="btn" id="songSend" style="width:100%">Send today's song 🎵</button><button class="btn secondary" id="songCancel" style="width:100%">Cancel</button></div>
+    <div id="songList"></div>
   </div>
   <div class="card panel" id="guestbook" style="display:none"><span class="ribbon">A little note for me</span>
     <p class="small" style="margin-top:8px">Leave a tiny message here 💗</p>
@@ -392,6 +415,53 @@ const isRead=m=>readSet().has(String(m.id));
 const markRead=m=>{const s=readSet();s.add(String(m.id));localStorage.setItem("loveReadMails",JSON.stringify([...s].slice(-200)))};
 async function postNote(n){if(gdb){try{await gdb.collection("chats/"+gId()+"/notes").add(n);gPoll&&gPoll().catch(()=>{})}catch(e){}}else{notes.push(n);notes=notes.slice(-30);localStorage.setItem("loveNotes",JSON.stringify(notes));renderNotes()}}
 async function postMail(m){if(gdb){try{await gdb.collection("chats/"+gId()+"/mails").add(m);gPoll&&gPoll().catch(()=>{})}catch(e){}}else{flowerMails.push({...m,id:Date.now(),read:false});flowerMails=flowerMails.slice(-50);localStorage.setItem("loveFlowerMails",JSON.stringify(flowerMails))}}
+let dbSongs=[],songsReady=false,picked=null;
+const dayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const okArt=u=>/^https:\/\/[a-z0-9.-]*(mzstatic\.com|scdn\.co|ytimg\.com|spotifycdn\.com|googleusercontent\.com)\//i.test(u||"");
+const okAudio=u=>/^https:\/\/[a-z0-9.-]*(mzstatic\.com|itunes\.apple\.com)\//i.test(u||"");
+const okLink=u=>/^https:\/\//i.test(u||"");
+function parseSongLink(s){let u;try{u=new URL(String(s).trim())}catch(e){return null}if(u.protocol!=="https:"&&u.protocol!=="http:")return null;const h=u.hostname.replace(/^www\.|^m\./,"");let m;
+ if(h==="open.spotify.com"&&(m=u.pathname.match(/\/(?:intl-[a-z]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/)))return{svc:"spotify",eid:m[1]+"/"+m[2],link:"https://open.spotify.com/"+m[1]+"/"+m[2]};
+ if(h==="music.apple.com"&&/^\/[a-z]{2}\//.test(u.pathname))return{svc:"apple",eid:u.pathname+u.search,link:u.href};
+ let id=null;if(h==="youtu.be")id=u.pathname.slice(1);else if(h==="youtube.com"||h==="music.youtube.com")id=u.searchParams.get("v");
+ if(id&&/^[A-Za-z0-9_-]{6,15}$/.test(id))return{svc:"youtube",eid:id,link:"https://www.youtube.com/watch?v="+id};
+ return{svc:"link",eid:"",link:u.href}}
+function embedInfo(s){if(s.svc==="spotify"&&/^(track|album|playlist|episode)\/[A-Za-z0-9]+$/.test(s.eid||""))return{src:"https://open.spotify.com/embed/"+s.eid,h:/^track|^episode/.test(s.eid)?152:352};
+ if(s.svc==="youtube"&&/^[A-Za-z0-9_-]{6,15}$/.test(s.eid||""))return{src:"https://www.youtube.com/embed/"+s.eid,h:215};
+ if(s.svc==="apple"&&/^\/[a-z]{2}\/[A-Za-z0-9%_.\/-]+(\?[A-Za-z0-9=&%_.-]*)?$/.test(s.eid||""))return{src:"https://embed.music.apple.com"+s.eid,h:175};return null}
+async function fetchMeta(p){const url=p.svc==="spotify"?"https://open.spotify.com/oembed?url="+encodeURIComponent(p.link):p.svc==="youtube"?"https://noembed.com/embed?url="+encodeURIComponent(p.link):null;if(!url)return{};
+ try{const c=new AbortController();setTimeout(()=>c.abort(),4500);const r=await fetch(url,{signal:c.signal});const j=await r.json();return{title:j.title||"",artist:j.author_name||"",art:j.thumbnail_url||""}}catch(e){return{}}}
+function pickSong(s){picked=s;$("songResults").textContent="";$("songPick").style.display="block";$("pickTitle").value=s.title||"";$("pickArtist").value=s.artist||"";$("songMemo").value="";const a=$("pickArt");if(okArt(s.art)){a.src=s.art;a.style.display="block"}else a.style.display="none"}
+async function searchSongs(){const q=$("songQ").value.trim();if(!q)return;const res=$("songResults");res.textContent="";S.tap();
+ const p=parseSongLink(q);
+ if(p){const meta=await fetchMeta(p);pickSong({...p,title:meta.title||"",artist:meta.artist||"",art:meta.art||"",preview:""});return}
+ const note=document.createElement("p");note.className="small";note.textContent="Searching…";res.append(note);
+ try{const r=await fetch("https://itunes.apple.com/search?"+new URLSearchParams({term:q,entity:"song",limit:"8",country:"JP"}));const j=await r.json();res.textContent="";
+  if(!j.results||!j.results.length){note.textContent="No results. Try another word, or paste a link 🔗";res.append(note);return}
+  j.results.forEach(x=>{const lp=parseSongLink(x.trackViewUrl||"")||{svc:"link",eid:"",link:x.trackViewUrl||""};const s={...lp,title:x.trackName||"",artist:x.artistName||"",art:(x.artworkUrl100||"").replace("100x100","300x300"),preview:x.previewUrl||""};
+   const b=document.createElement("button");b.className="sres";if(okArt(s.art)){const im=document.createElement("img");im.src=s.art;im.alt="";b.append(im)}
+   const w=document.createElement("div"),t1=document.createElement("div"),t2=document.createElement("div");t1.style.fontWeight="900";t1.textContent=s.title;t2.className="small";t2.textContent=s.artist;w.append(t1,t2);b.append(w);b.onclick=()=>{S.tap();pickSong(s)};res.append(b)})
+ }catch(e){res.textContent="";note.textContent="Search did not work. Please try again, or paste a link 🔗";res.append(note)}}
+async function postSong(rec){if(!gdb||!gdb.rt){alert("Please sign in to share songs.");return false}
+ try{await gdb.doc("chats/"+gId()+"/songs/"+rec.day+"_"+me).set(rec);gPoll&&gPoll().catch(()=>{});return true}catch(e){alert("Could not send. Please try again.");return false}}
+$("songSearch").onclick=searchSongs;$("songQ").addEventListener("keydown",e=>{if(e.key==="Enter")searchSongs()});
+$("songCancel").onclick=()=>{picked=null;$("songPick").style.display="none";S.tap()};
+$("songSend").onclick=async()=>{if(!picked)return;const title=$("pickTitle").value.trim();if(!title){$("pickTitle").focus();return}
+ const rec={svc:picked.svc,eid:picked.eid||"",link:picked.link||"",art:picked.art||"",preview:picked.preview||"",title,artist:$("pickArtist").value.trim(),memo:$("songMemo").value.trim(),by:myName(),si:me,day:dayStr(),time:Date.now()};
+ if(await postSong(rec)){picked=null;$("songPick").style.display="none";$("songQ").value="";S.send();floatLove(16)}};
+function mk(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function renderSongs(){const root=$("songList");if(!root)return;root.textContent="";$("songStatus").textContent="Sharing as "+myName()+" 🐾 · one song a day (sending again today replaces it)";
+ const list=dbSongs.slice().sort((a,b)=>b.time-a.time);if(!list.length){root.append(mk("p","small","No songs yet. Share today's song 🎶"));return}
+ let last="";list.forEach(s=>{if(s.day!==last){last=s.day;root.append(mk("div","dayh",s.day===dayStr()?"Today 🎧":String(s.day||"")))}
+  const c=mk("div","song"),row=mk("div","row");if(okArt(s.art)){const im=mk("img","art");im.src=s.art;im.alt="";row.append(im)}
+  const w=mk("div");w.style.flex="1";w.append(mk("div","t",s.title||"(untitled)"),mk("div","a",s.artist||""),mk("div","a","from "+(s.by||"someone")));row.append(w);c.append(row);
+  if(s.memo)c.append(mk("div","memo",s.memo));
+  const em=embedInfo(s);if(em){const b=mk("button","","▶ Listen here");b.onclick=()=>{const f=document.createElement("iframe");f.src=em.src;f.height=em.h;f.allow="autoplay *; encrypted-media *; clipboard-write";f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation");b.replaceWith(f)};const lk=mk("div","links");lk.append(b);c.append(lk)}
+  else if(okAudio(s.preview)){const a=document.createElement("audio");a.controls=true;a.preload="none";a.src=s.preview;c.append(a)}
+  const q=encodeURIComponent(((s.title||"")+" "+(s.artist||"")).trim()),lk=mk("div","links");
+  [["Spotify",s.svc==="spotify"&&okLink(s.link)?s.link:"https://open.spotify.com/search/"+q],["Apple Music",s.svc==="apple"&&okLink(s.link)?s.link:"https://music.apple.com/search?term="+q],["YouTube",s.svc==="youtube"&&okLink(s.link)?s.link:"https://music.youtube.com/search?q="+q]].forEach(([n,h])=>{const a=mk("a","","Open in "+n);a.href=h;a.target="_blank";a.rel="noopener noreferrer";lk.append(a)});
+  if(s.svc==="link"&&okLink(s.link)){const a=mk("a","","Open link");a.href=s.link;a.target="_blank";a.rel="noopener noreferrer";lk.append(a)}
+  c.append(lk);root.append(c)})}
 let gPoll=null;
 const SERVER="https://ourlittleworld-4742a-default-rtdb.asia-southeast1.firebasedatabase.app";
 function makeRT(base,id){
@@ -402,14 +472,15 @@ function makeRT(base,id){
   collection:path=>({add:d=>send(map(path),"POST",d)}),doc:path=>({set:d=>send(map(path),"PUT",d)})}
 }
 async function initGarden(){
- if(gUnsub){gUnsub();gUnsub=null}gdb=null;gPoll=null;gMembers={};dbNotes=[];dbMails=[];chatReady={n:false,m:false};
+ if(gUnsub){gUnsub();gUnsub=null}gdb=null;gPoll=null;gMembers={};dbNotes=[];dbMails=[];dbSongs=[];songsReady=false;chatReady={n:false,m:false};
  const id=gId(),srv=(cfg.server||"").trim().replace(/\/+$/,"");
  const applyM=m=>{gMembers=m||{};renderGarden()};
  const applyN=arr=>{const fresh=chatReady.n&&arr.some(n=>!dbNotes.find(o=>o.id===n.id)&&n.si!==me);dbNotes=arr;chatReady.n=true;renderNotes();if(fresh)S.pop()};
+ const applyS=arr=>{const fresh=songsReady&&arr.some(s=>!dbSongs.find(o=>o.id===s.id)&&s.si!==me);dbSongs=arr;songsReady=true;renderSongs();if(fresh){S.sparkle();floatLove(8)}};
  const applyL=arr=>{const fresh=chatReady.m&&arr.some(n=>!dbMails.find(o=>o.id===n.id)&&(n.ti===me||(n.ti===-1&&n.fi!==me)));dbMails=arr;chatReady.m=true;renderMailbox();if(fresh){S.meow();floatLove(10)}};
  if(id&&/^https:\/\//.test(srv)){
   const rt=makeRT(srv,id),ents=o=>Object.entries(o||{}).map(([k,v])=>({...v,id:k}));
-  const poll=async()=>{const d=await rt.load();applyM(d.garden);applyN(ents(d.notes));applyL(ents(d.mails))};
+  const poll=async()=>{const d=await rt.load();applyM(d.garden);applyN(ents(d.notes));applyL(ents(d.mails));applyS(ents(d.songs))};
   try{await poll();gdb=rt;gPoll=poll;const tm=setInterval(()=>{if(!document.hidden)poll().catch(()=>{})},4000);gUnsub=()=>clearInterval(tm)}catch(e){gdb=null}
  }
  if(!gdb){
@@ -464,7 +535,7 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
  const nm=p=>p.length<=2?p.join(' & '):p.slice(0,-1).join(', ')+' & '+p[p.length-1];
  let rooms={},pendingInv=null,rid=0;
  const JOIN_HTML=$('joinPanel').innerHTML;
- function refresh(){renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAccounts();renderMailbox()}
+ function refresh(){renderSongs();renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAccounts();renderMailbox()}
  async function ur(method,sub,body){const t=await FB.token();const r=await fetch(SERVER+"/users/"+FB.user.uid+(sub?"/"+sub:"")+".json?auth="+encodeURIComponent(t),{method,body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw new Error("http "+r.status);return r.json()}
  const saveRec=rec=>ur('PUT','rooms/'+rec.id,rec);
  function applyRoom(rec){
