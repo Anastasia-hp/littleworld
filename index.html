@@ -192,6 +192,12 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
 .ppl .pe{font-size:34px;width:46px;text-align:center;flex:none}
 .ppl .t{font-weight:900;overflow-wrap:anywhere}.ppl .a{font-size:12px;color:var(--muted)}.ppl .memo{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
 .rep .avatar img{width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #8e456b;display:block}
+.pv{position:fixed;inset:0;background:#0007;display:none;place-items:center;z-index:50;padding:16px}.pv.on{display:grid}
+.pvbox{background:#fff8fc;border:3px solid #8e456b;border-radius:24px;padding:22px;max-width:380px;width:100%;text-align:center;position:relative;max-height:92vh;overflow:auto}
+.pvbox img{width:220px;height:220px;max-width:70vw;max-height:70vw;border-radius:50%;object-fit:cover;border:4px solid #8e456b;display:none;margin:6px auto;cursor:zoom-in}
+.pvbox img.big{width:min(80vw,340px);height:min(80vw,340px);max-width:none;max-height:none;border-radius:22px;cursor:zoom-out}
+#pvEmoji{font-size:110px}.pvn{font-weight:900;font-size:20px;margin-top:6px;overflow-wrap:anywhere}.pvb{margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pvx{position:absolute;top:8px;right:8px;width:40px;padding:6px 0!important;margin:0!important}
 </style>
 </head>
 <body>
@@ -210,6 +216,7 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
 <div class="actions"><button class="btn" id="save">Save 💗</button><button class="btn secondary" id="close">Close</button></div>
 </div></div>
 <main>
+<div class="pv" id="pv"><div class="pvbox"><button class="btn secondary pvx" id="pvClose">✕</button><img id="pvImg" alt=""><div id="pvEmoji">🐾</div><div class="pvn" id="pvName"></div><div class="small" id="pvUser"></div><div class="pvb" id="pvBio"></div><button class="btn" id="pvEdit" style="display:none">Edit my profile</button></div></div>
 <section id="loading" class="screen on"><div class="hero"><div style="font-size:54px">💗🐾💌</div><h1>Loading…</h1></div></section>
 <section id="account" class="screen">
 <div class="hero"><div style="font-size:54px">💗🐾💌</div><h1>Our Little World</h1><p class="small" id="acctNote">Sign in to open your little worlds.</p></div>
@@ -307,6 +314,7 @@ select{width:100%;border:3px solid var(--line);background:#fff4f8;color:var(--in
     <button class="btn secondary" id="songSearch" style="width:100%">Search 🔍</button>
     <div id="songResults"></div>
     <div id="songPick" class="song" style="display:none"><div class="row"><img class="art" id="pickArt" alt="" style="display:none"><div style="flex:1"><input id="pickTitle" maxlength="120" placeholder="Song title"><input id="pickArtist" maxlength="120" placeholder="Artist"></div></div>
+      <input id="pickLink" maxlength="300" placeholder="Link (optional): Spotify / Apple Music / YouTube…">
       <textarea id="songMemo" maxlength="200" placeholder="Why this song today? 💭"></textarea>
       <button class="btn" id="songSend" style="width:100%">Send today's song 🎵</button><button class="btn secondary" id="songCancel" style="width:100%">Cancel</button></div>
     <div id="songList"></div>
@@ -448,43 +456,61 @@ function embedInfo(s){if(s.svc==="spotify"&&/^(track|album|playlist|episode)\/[A
  if(s.svc==="apple"&&/^\/[a-z]{2}\/[A-Za-z0-9%_.\/-]+(\?[A-Za-z0-9=&%_.-]*)?$/.test(s.eid||""))return{src:"https://embed.music.apple.com"+s.eid,h:175};return null}
 async function fetchMeta(p){const url=p.svc==="spotify"?"https://open.spotify.com/oembed?url="+encodeURIComponent(p.link):p.svc==="youtube"?"https://noembed.com/embed?url="+encodeURIComponent(p.link):null;if(!url)return{};
  try{const c=new AbortController();setTimeout(()=>c.abort(),4500);const r=await fetch(url,{signal:c.signal});const j=await r.json();return{title:j.title||"",artist:j.author_name||"",art:j.thumbnail_url||""}}catch(e){return{}}}
-function pickSong(s){picked=s;$("songResults").textContent="";$("songPick").style.display="block";$("pickTitle").value=s.title||"";$("pickArtist").value=s.artist||"";$("songMemo").value="";const a=$("pickArt");if(okArt(s.art)){a.src=s.art;a.style.display="block"}else a.style.display="none"}
+function pickSong(s){picked=s;$("songResults").textContent="";$("songPick").style.display="block";$("pickTitle").value=s.title||"";$("pickArtist").value=s.artist||"";$("songMemo").value="";$("pickLink").value=s.link||"";const a=$("pickArt");if(okArt(s.art)){a.src=s.art;a.style.display="block"}else a.style.display="none"}
+const tokOf=s=>String(s).split(/[\s\u3000,，、\/・&＆]+/).filter(Boolean);
+const nz=s=>String(s||"").toLowerCase().replace(/[\s\u3000'’"“”!！?？.．\-–—()（）\[\]【】]/g,"");
+async function itunes(term,country,limit){try{const c=new AbortController();setTimeout(()=>c.abort(),7000);const r=await fetch("https://itunes.apple.com/search?"+new URLSearchParams({term,entity:"song",limit:String(limit||25),country,lang:country==="JP"?"ja_jp":"en_us"}),{signal:c.signal});const j=await r.json();return j.results||[]}catch(e){return[]}}
 async function searchSongs(){const q=$("songQ").value.trim();if(!q)return;const res=$("songResults");res.textContent="";S.tap();
  const p=parseSongLink(q);
  if(p){const meta=await fetchMeta(p);pickSong({...p,title:meta.title||"",artist:meta.artist||"",art:meta.art||"",preview:""});return}
- const note=document.createElement("p");note.className="small";note.textContent="Searching…";res.append(note);
- try{const r=await fetch("https://itunes.apple.com/search?"+new URLSearchParams({term:q,entity:"song",limit:"8",country:"JP"}));const j=await r.json();res.textContent="";
-  if(!j.results||!j.results.length){note.textContent="No results. Try another word, or paste a link 🔗";res.append(note);return}
-  j.results.forEach(x=>{const lp=parseSongLink(x.trackViewUrl||"")||{svc:"link",eid:"",link:x.trackViewUrl||""};const s={...lp,title:x.trackName||"",artist:x.artistName||"",art:(x.artworkUrl100||"").replace("100x100","300x300"),preview:x.previewUrl||""};
-   const b=document.createElement("button");b.className="sres";if(okArt(s.art)){const im=document.createElement("img");im.src=s.art;im.alt="";b.append(im)}
-   const w=document.createElement("div"),t1=document.createElement("div"),t2=document.createElement("div");t1.style.fontWeight="900";t1.textContent=s.title;t2.className="small";t2.textContent=s.artist;w.append(t1,t2);b.append(w);b.onclick=()=>{S.tap();pickSong(s)};res.append(b)})
- }catch(e){res.textContent="";note.textContent="Search did not work. Please try again, or paste a link 🔗";res.append(note)}}
+ const note=mk("p","small","Searching…");res.append(note);
+ const tk=tokOf(q),qs=[[q,"JP"],[q,"US"]];if(tk.length>1){qs.push([tk.slice().reverse().join(" "),"JP"]);qs.push([tk[0],"JP",50])}
+ const all=(await Promise.all(qs.map(a=>itunes(a[0],a[1],a[2])))).flat(),seen=new Set(),uniq=[];
+ all.forEach(x=>{const k=x.trackId||(x.trackName+"|"+x.artistName);if(!seen.has(k)){seen.add(k);uniq.push(x)}});
+ const nt=tk.map(nz).filter(Boolean),score=x=>{const h=nz((x.trackName||"")+(x.artistName||"")+(x.collectionName||""));return nt.filter(t=>h.includes(t)).length};
+ const ranked=uniq.map(x=>({x,s:score(x)})).filter(o=>o.s>0).sort((a,b)=>b.s-a.s).slice(0,10);
+ res.textContent="";
+ ranked.forEach(({x})=>{const lp=parseSongLink(x.trackViewUrl||"")||{svc:"link",eid:"",link:x.trackViewUrl||""};const s={...lp,title:x.trackName||"",artist:x.artistName||"",art:(x.artworkUrl100||"").replace("100x100","300x300"),preview:x.previewUrl||""};
+  const b=mk("button","sres");if(okArt(s.art)){const im=document.createElement("img");im.src=s.art;im.alt="";b.append(im)}
+  const w=mk("div"),t1=mk("div","",s.title),t2=mk("div","small",s.artist);t1.style.fontWeight="900";w.append(t1,t2);b.append(w);b.onclick=()=>{S.tap();pickSong(s)};res.append(b)});
+ const f=mk("div","song");f.append(mk("div","small",ranked.length?"Not the one you wanted?":"No results found 🥲"));
+ const eq=encodeURIComponent(q),lk=mk("div","links"),add=mk("button","","✍️ Add it yourself");add.onclick=()=>{S.tap();pickSong({svc:"none",eid:"",link:"",title:q,artist:"",art:"",preview:""})};lk.append(add);
+ [["Spotify","https://open.spotify.com/search/"+eq],["Apple Music","https://music.apple.com/search?term="+eq],["YouTube","https://music.youtube.com/search?q="+eq]].forEach(([n,h])=>{const a=mk("a","","Find on "+n);a.href=h;a.target="_blank";a.rel="noopener noreferrer";lk.append(a)});
+ f.append(lk,mk("div","small","Find it in your music app, copy the share link, and paste it above 🔗"));res.append(f)}
 async function postSong(rec){if(!gdb||!gdb.rt){alert("Please sign in to share songs.");return false}
  try{await gdb.doc("chats/"+gId()+"/songs/"+rec.day+"_"+me).set(rec);gPoll&&gPoll().catch(()=>{});return true}catch(e){alert("Could not send. Please try again.");return false}}
 $("songSearch").onclick=searchSongs;$("songQ").addEventListener("keydown",e=>{if(e.key==="Enter")searchSongs()});
 $("songCancel").onclick=()=>{picked=null;$("songPick").style.display="none";S.tap()};
 $("songSend").onclick=async()=>{if(!picked)return;const title=$("pickTitle").value.trim();if(!title){$("pickTitle").focus();return}
- const rec={svc:picked.svc,eid:picked.eid||"",link:picked.link||"",art:picked.art||"",preview:picked.preview||"",title,artist:$("pickArtist").value.trim(),memo:$("songMemo").value.trim(),by:myName(),si:me,day:dayStr(),time:Date.now()};
+ const pl=$("pickLink").value.trim(),pp=pl?parseSongLink(pl):null,SV=pp||{svc:pl?"link":"none",eid:"",link:""};
+ const rec={svc:SV.svc,eid:SV.eid,link:SV.link,art:picked.art||"",preview:picked.preview||"",title,artist:$("pickArtist").value.trim(),memo:$("songMemo").value.trim(),by:myName(),si:me,day:dayStr(),time:Date.now()};
  if(await postSong(rec)){picked=null;$("songPick").style.display="none";$("songQ").value="";S.send();floatLove(16)}};
 function mk(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function renderSongs(){const root=$("songList");if(!root)return;root.textContent="";$("songStatus").textContent="Sharing as "+myName()+" 🐾 · one song a day (sending again today replaces it)";
  const list=dbSongs.slice().sort((a,b)=>b.time-a.time);if(!list.length){root.append(mk("p","small","No songs yet. Share today's song 🎶"));return}
  let last="";list.forEach(s=>{if(s.day!==last){last=s.day;root.append(mk("div","dayh",s.day===dayStr()?"Today 🎧":String(s.day||"")))}
   const c=mk("div","song"),row=mk("div","row");if(okArt(s.art)){const im=mk("img","art");im.src=s.art;im.alt="";row.append(im)}
-  const w=mk("div");w.style.flex="1";w.append(mk("div","t",s.title||"(untitled)"),mk("div","a",s.artist||""),mk("div","a","from "+(s.by||"someone")));row.append(w);c.append(row);
+  const w=mk("div");w.style.flex="1";w.append(mk("div","t",s.title||"(untitled)"),mk("div","a",s.artist||""),(()=>{const f=mk("div","a","from "+(s.by||"someone")+" 👤");if(typeof s.si==="number"){f.style.cursor="pointer";f.onclick=()=>showPerson(s.si)}return f})());row.append(w);c.append(row);
   if(s.memo)c.append(mk("div","memo",s.memo));
-  const em=embedInfo(s);if(em){const b=mk("button","","▶ Listen here");b.onclick=()=>{const f=document.createElement("iframe");f.src=em.src;f.height=em.h;f.allow="autoplay *; encrypted-media *; clipboard-write";f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation");b.replaceWith(f)};const lk=mk("div","links");lk.append(b);c.append(lk)}
+  const em=embedInfo(s);if(em){const b=mk("button","","▶ Listen here");b.onclick=()=>{const f=document.createElement("iframe");f.src=em.src;f.height=em.h;f.allow="autoplay *; encrypted-media *; clipboard-write";f.referrerPolicy="strict-origin-when-cross-origin";f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation");b.replaceWith(f)};const lk=mk("div","links");lk.append(b);c.append(lk)}
   else if(okAudio(s.preview)){const a=document.createElement("audio");a.controls=true;a.preload="none";a.src=s.preview;c.append(a)}
   const q=encodeURIComponent(((s.title||"")+" "+(s.artist||"")).trim()),lk=mk("div","links");
   [["Spotify",s.svc==="spotify"&&okLink(s.link)?s.link:"https://open.spotify.com/search/"+q],["Apple Music",s.svc==="apple"&&okLink(s.link)?s.link:"https://music.apple.com/search?term="+q],["YouTube",s.svc==="youtube"&&okLink(s.link)?s.link:"https://music.youtube.com/search?q="+q]].forEach(([n,h])=>{const a=mk("a","","Open in "+n);a.href=h;a.target="_blank";a.rel="noopener noreferrer";lk.append(a)});
   if(s.svc==="link"&&okLink(s.link)){const a=mk("a","","Open link");a.href=s.link;a.target="_blank";a.rel="noopener noreferrer";lk.append(a)}
   c.append(lk);root.append(c)})}
+let sigs={};const chg=(k,v)=>{const s=JSON.stringify(v===undefined?null:v);if(sigs[k]===s)return false;sigs[k]=s;return true};
 let profiles={};
 const okPhoto=u=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u||"")&&String(u).length<30000;
-function avatarEl(idx,fb){const s=document.createElement("span");s.className="avatar";const pr=profiles&&profiles[idx];if(pr&&okPhoto(pr.p)){const im=document.createElement("img");im.src=pr.p;im.alt="";s.append(im)}else s.textContent=fb;return s}
+function avatarEl(idx,fb){const s=document.createElement("span");s.className="avatar";const pr=profiles&&profiles[idx];if(pr&&okPhoto(pr.p)){const im=document.createElement("img");im.src=pr.p;im.alt="";s.append(im)}else s.textContent=fb;if(typeof idx==="number"){s.style.cursor="pointer";s.onclick=()=>showPerson(idx)}return s}
+function showPerson(k){const pr=(profiles&&profiles[k])||{},im=$("pvImg");im.classList.remove("big");
+ if(okPhoto(pr.p)){im.src=pr.p;im.style.display="block";$("pvEmoji").style.display="none"}else{im.style.display="none";$("pvEmoji").style.display="block";$("pvEmoji").textContent=k===me?"🐾":"🐈"}
+ $("pvName").textContent=(people()[k]||"")+(k===me?" (you)":"");$("pvUser").textContent=pr.u?"@"+pr.u:"";$("pvBio").textContent=pr.b||"No bio yet 💭";$("pvEdit").style.display=k===me?"inline-block":"none";$("pv").classList.add("on");S.tap()}
+$("pvClose").onclick=()=>$("pv").classList.remove("on");$("pv").onclick=e=>{if(e.target.id==="pv")$("pv").classList.remove("on")};$("pvImg").onclick=()=>$("pvImg").classList.toggle("big");
+$("pvEdit").onclick=()=>{$("pv").classList.remove("on");window.openMyProfile&&window.openMyProfile()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("pv").classList.remove("on")});
 function renderPeople(){const b=$("peopleBox");if(!b)return;b.textContent="";b.append(mk("div","dayh","Our people 💞"));people().forEach((n,k)=>{const pr=(profiles&&profiles[k])||{},row=mk("div","ppl");
  if(okPhoto(pr.p)){const im=mk("img","pa");im.src=pr.p;im.alt="";row.append(im)}else row.append(mk("div","pe",k===me?"🐾":"🐈"));
- const w=mk("div");w.style.flex="1";w.append(mk("div","t",n+(k===me?" (you)":"")));if(pr.u)w.append(mk("div","a","@"+pr.u));if(pr.b)w.append(mk("div","memo",pr.b));row.append(w);b.append(row)})}
+ const w=mk("div");w.style.flex="1";w.append(mk("div","t",n+(k===me?" (you)":"")));if(pr.u)w.append(mk("div","a","@"+pr.u));if(pr.b)w.append(mk("div","memo",pr.b));row.style.cursor="pointer";row.onclick=()=>showPerson(k);row.append(w);b.append(row)})}
 let gPoll=null;
 const SERVER="https://ourlittleworld-4742a-default-rtdb.asia-southeast1.firebasedatabase.app";
 function makeRT(base,id){
@@ -495,13 +521,13 @@ function makeRT(base,id){
   collection:path=>({add:d=>send(map(path),"POST",d)}),doc:path=>({set:d=>send(map(path),"PUT",d)})}
 }
 async function initGarden(){
- if(gUnsub){gUnsub();gUnsub=null}gdb=null;gPoll=null;profiles={};gMembers={};dbNotes=[];dbMails=[];dbSongs=[];songsReady=false;chatReady={n:false,m:false};
+ if(gUnsub){gUnsub();gUnsub=null}gdb=null;gPoll=null;sigs={};profiles={};gMembers={};dbNotes=[];dbMails=[];dbSongs=[];songsReady=false;chatReady={n:false,m:false};
  const id=gId(),srv=(cfg.server||"").trim().replace(/\/+$/,"");
- const applyM=m=>{gMembers=m||{};renderGarden()};
- const applyN=arr=>{const fresh=chatReady.n&&arr.some(n=>!dbNotes.find(o=>o.id===n.id)&&n.si!==me);dbNotes=arr;chatReady.n=true;renderNotes();if(fresh)S.pop()};
- const applyS=arr=>{const fresh=songsReady&&arr.some(s=>!dbSongs.find(o=>o.id===s.id)&&s.si!==me);dbSongs=arr;songsReady=true;renderSongs();if(fresh){S.sparkle();floatLove(8)}};
- const applyP=o=>{profiles=o||{};renderPeople();renderNotes()};
- const applyL=arr=>{const fresh=chatReady.m&&arr.some(n=>!dbMails.find(o=>o.id===n.id)&&(n.ti===me||(n.ti===-1&&n.fi!==me)));dbMails=arr;chatReady.m=true;renderMailbox();if(fresh){S.meow();floatLove(10)}};
+ const applyM=m=>{if(!chg('m',m))return;gMembers=m||{};renderGarden()};
+ const applyN=arr=>{if(!chg('n',arr))return;const fresh=chatReady.n&&arr.some(n=>!dbNotes.find(o=>o.id===n.id)&&n.si!==me);dbNotes=arr;chatReady.n=true;renderNotes();if(fresh)S.pop()};
+ const applyS=arr=>{if(!chg('s',arr))return;const fresh=songsReady&&arr.some(s=>!dbSongs.find(o=>o.id===s.id)&&s.si!==me);dbSongs=arr;songsReady=true;renderSongs();if(fresh){S.sparkle();floatLove(8)}};
+ const applyP=o=>{if(!chg('p',o))return;profiles=o||{};renderPeople();renderNotes()};
+ const applyL=arr=>{if(!chg('l',arr))return;const fresh=chatReady.m&&arr.some(n=>!dbMails.find(o=>o.id===n.id)&&(n.ti===me||(n.ti===-1&&n.fi!==me)));dbMails=arr;chatReady.m=true;renderMailbox();if(fresh){S.meow();floatLove(10)}};
  if(id&&/^https:\/\//.test(srv)){
   const rt=makeRT(srv,id),ents=o=>Object.entries(o||{}).map(([k,v])=>({...v,id:k}));
   const poll=async()=>{const d=await rt.load();applyM(d.garden);applyN(ents(d.notes));applyL(ents(d.mails));applyS(ents(d.songs));applyP(d.profiles)};
@@ -631,6 +657,7 @@ renderAnniversary();renderGarden();renderNotes();renderAccounts();renderMailAcco
   try{await ur('PUT','profile',np);prof=np;await Promise.all(Object.values(rooms).map(r=>publishTo(r.id,r.me)));$('profMsg').textContent='Saved 💗';S.sparkle();if(gPoll)gPoll().catch(()=>{})}catch(e){$('profMsg').textContent='Could not save. Please try again.'}};
  $('profBack').onclick=()=>{S.tap();if(profFrom==='home')show('home');else showRooms()};
  $('editProfile').onclick=()=>{S.tap();profFrom='rooms';showProfile()};
+ window.openMyProfile=()=>{profFrom='home';showProfile()};
  $('goProfile').onclick=()=>{$('modal').classList.remove('open');profFrom='home';showProfile()};
  $('goRooms').onclick=()=>{$('modal').classList.remove('open');showRooms()};
  $('signOutBtn').onclick=()=>{S.tap();localStorage.removeItem('loveLastRoom');FB.signOut()};
